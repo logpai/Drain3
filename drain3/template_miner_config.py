@@ -28,6 +28,7 @@ class TemplateMinerConfig:
         self.mask_suffix = ">"
         self.parameter_extraction_cache_capacity = 3000
         self.parametrize_numeric_tokens = True
+        self.snapshot_triggers = ["cluster_created", "cluster_template_changed", "periodic", "on-demand"]
 
     def load(self, config_filename: str) -> None:
         parser = configparser.ConfigParser()
@@ -80,3 +81,5 @@ class TemplateMinerConfig:
             instruction = MaskingInstruction(mi['regex_pattern'], mi['mask_with'])
             masking_instructions.append(instruction)
         self.masking_instructions = masking_instructions
+
+        self.snapshot_triggers = parser.get(section_snapshot, 'snapshot_triggers', fallback=self.snapshot_triggers)
