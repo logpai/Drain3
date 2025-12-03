@@ -135,6 +135,11 @@ Primary configuration parameters:
 - `[SNAPSHOT]/compress_state` - whether to compress the state before saving it. This can be useful when using Kafka
   persistence.
 
+Optional configuration parameters:
+
+- `[SNAPSHOT]/snapshot_triggers` - Events that can trigger saving the snapshots. Defaults to `cluster_created`,
+  `cluster_template_changed`, `periodic`, `on-demand`. See more in [Snapshot Triggers](#snapshot-triggers)
+
 ## Masking
 
 This feature allows masking of specific variable parts in log message with keywords, prior to passing to Drain. A
@@ -303,6 +308,27 @@ pip3 install kafka-python
 
 ```
 pip3 install redis
+```
+
+## Snapshot Triggers
+
+This controls when a snapshot of the Drain3 state is saved. For very noisy logs (such as CI/CD logs) this can happen
+very frequently due to new cluster templates being created and changed. This can significantly slow down the ingest
+progress due to the constant snapshot saving.
+
+The `[SNAPSHOT]/snapshot_triggers` options allows you to control this by listing which events trigger a snapshot thereby
+reducing the constant snapshotting and drastically increasing performance; for noisy CI/CD logs this resulted in an 80%
+speed increase for a 716k build log.
+
+In practice, you'll likely either need all the default events or just `on-demand` and `periodic`.
+
+**Important**
+
+The client code calling this will need to ensure that an `on-demand` event is called at the end of the processing
+otherwise the state will be incomplete. For example, on an instance of `TemplateMiner`:
+
+```python
+template_miner.save_state({"change_type": "on-demand"})
 ```
 
 ## Examples
