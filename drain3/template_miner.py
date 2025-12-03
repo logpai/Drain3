@@ -109,8 +109,12 @@ class TemplateMiner:
         logger.info(f"Restored {len(loaded_drain.clusters)} clusters "
                     f"built from {loaded_drain.get_total_cluster_size()} messages")
 
-    def save_state(self, snapshot_reason: str) -> None:
+    def save_state(self, snapshot_reason: Mapping[str, str]) -> None:
         assert self.persistence_handler is not None
+        if snapshot_reason["change_type"] not in self.config.snapshot_triggers:
+            return
+
+        cluster_id = snapshot_reason["cluster_id"] if "cluster_id" in snapshot_reason else "no cluster id"
 
         state = jsonpickle.dumps(self.drain, keys=True).encode('utf-8')
         if self.config.snapshot_compress_state:
@@ -118,16 +122,21 @@ class TemplateMiner:
 
         logger.info(f"Saving state of {len(self.drain.clusters)} clusters "
                     f"with {self.drain.get_total_cluster_size()} messages, {len(state)} bytes, "
-                    f"reason: {snapshot_reason}")
+                    f"reason: {snapshot_reason["change_type"]} ({cluster_id})")
         self.persistence_handler.save_state(state)
 
-    def get_snapshot_reason(self, change_type: str, cluster_id: int) -> Optional[str]:
+    def get_snapshot_reason(self, change_type: str, cluster_id: int) -> Optional[Mapping[str, str]]:
+        snapshot_reason: Mapping[str, str] = {
+            "change_type": change_type,
+            "cluster_id": cluster_id
+        }
+
         if change_type != "none":
-            return f"{change_type} ({cluster_id})"
+            return snapshot_reason
 
         diff_time_sec = time.time() - self.last_save_time
         if diff_time_sec >= self.config.snapshot_interval_minutes * 60:
-            return "periodic"
+            return { "change_type": "periodic", "cluster_id": cluster_id }
 
         return None
 
